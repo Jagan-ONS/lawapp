@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import type { FC, FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Check } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
 const BLUE = "#0A2342";
 const PAGE_BG = "#f9f7f2";
 const TICK_YELLOW = "#F6E27F";
 
 type Step = 1 | 2 | 3 | 4 | 5;
+type AuthSubStep = 1 | 2;
 type PersonalSubStep = 1 | 2;
 
 type CriteriaAnswers = {
@@ -65,6 +67,8 @@ export default function SignupFlow() {
   // Steps
   const [step, setStep] = useState<Step>(1);
   const [personalSubStep, setPersonalSubStep] = useState<PersonalSubStep>(1);
+  const [authSubStep, setAuthSubStep] = useState<AuthSubStep>(1);
+  const searchParams = useSearchParams();
 
   // Form data
   const [criteriaAnswers, setCriteriaAnswers] = useState<CriteriaAnswers>({
@@ -103,6 +107,7 @@ export default function SignupFlow() {
   const [password, setPassword] = useState<string>("");
   const [confirm, setConfirm] = useState<string>("");
   const [agreed, setAgreed] = useState<boolean>(false);
+  const [emailCheckLoading, setEmailCheckLoading] = useState(false);
 
   // Validation and loading states
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
@@ -135,6 +140,70 @@ export default function SignupFlow() {
       all: hasLen && hasNum && notSameAsName && noTriple && hasUpper && hasSpecial && confirmMatch,
     } as PwChecks;
   }, [password, confirm, pd2.name]);
+
+  // Load draft from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("jurorSignupDraft");
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (draft.step) setStep(draft.step);
+        if (draft.personalSubStep) setPersonalSubStep(draft.personalSubStep);
+        if (draft.authSubStep) setAuthSubStep(draft.authSubStep);
+        if (draft.criteriaAnswers) setCriteriaAnswers(draft.criteriaAnswers);
+        if (draft.pd1) setPd1(draft.pd1);
+        if (draft.pd2) setPd2(draft.pd2);
+        if (typeof draft.payMethod !== "undefined") setPayMethod(draft.payMethod);
+        if (draft.email) setEmail(draft.email);
+        if (draft.agreed) setAgreed(draft.agreed);
+        if (draft.password) setPassword(draft.password);
+        if (draft.confirm) setConfirm(draft.confirm);
+      }
+    } catch {}
+  }, []);
+
+  // Persist draft to localStorage
+  useEffect(() => {
+    const draft = {
+      step,
+      personalSubStep,
+      authSubStep,
+      criteriaAnswers,
+      pd1,
+      pd2,
+      payMethod,
+      email,
+      agreed,
+      password,
+      confirm,
+    };
+    try { localStorage.setItem("jurorSignupDraft", JSON.stringify(draft)); } catch {}
+  }, [step, personalSubStep, authSubStep, criteriaAnswers, pd1, pd2, payMethod, email, agreed]);
+
+  // Handle email verification redirect via token
+  useEffect(() => {
+    const verifyToken = searchParams.get("verifyToken");
+    if (!verifyToken) return;
+    (async () => {
+      try {
+        const res = await fetch(`http://localhost:4000/api/auth/verify-email-token?token=${encodeURIComponent(verifyToken)}`);
+        const data = await res.json();
+        if (res.ok && data?.ok) {
+          setStep(4);
+          setAuthSubStep(1);
+          // persist immediately
+          try {
+            const draft = JSON.parse(localStorage.getItem("jurorSignupDraft") || "{}");
+            draft.step = 4;
+            draft.authSubStep = 1;
+            localStorage.setItem("jurorSignupDraft", JSON.stringify(draft));
+          } catch {}
+        }
+      } catch (e) {
+        // ignore
+      }
+    })();
+  }, [searchParams]);
 
   // Validation functions
   const validateStep1 = (): boolean => {
@@ -295,7 +364,39 @@ export default function SignupFlow() {
         isValid = personalSubStep === 1 ? true : validateStep2SubStep2();
         break;
       case 3:
-        isValid = validateStep3();
+        if (authSubStep === 1) {
+          isValid = validateStep3();
+          if (!isValid) break;
+          // Server-side checks: duplicate + real-world existence, then send verification email
+          try {
+            setEmailCheckLoading(true);
+            // Send verification email (no third-party existence check)
+            const res2 = await fetch("http://localhost:4000/api/auth/juror/send-email-verification", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email }),
+            });
+            if (!res2.ok) {
+              const d2 = await res2.json();
+              setSubmitError(d2.message || "Failed to send verification email");
+              setEmailCheckLoading(false);
+              return;
+            }
+            // Move to Step 3 (2/2)
+            setAuthSubStep(2);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setEmailCheckLoading(false);
+            return;
+          } catch (err) {
+            setSubmitError("Network error. Please try again.");
+            setEmailCheckLoading(false);
+            return;
+          }
+        } else {
+          // In 3 (2/2), the user must click verification link in email which opens step 4 in a new tab.
+          // We do not proceed programmatically here.
+          isValid = false;
+        }
         break;
       case 4:
         isValid = validateStep4();
@@ -363,6 +464,13 @@ export default function SignupFlow() {
         }
 
         setStep(5); // Success step
+        try {
+          // Clear sensitive data from storage after success
+          const draft = JSON.parse(localStorage.getItem("jurorSignupDraft") || "{}");
+          delete draft.password;
+          delete draft.confirm;
+          localStorage.setItem("jurorSignupDraft", JSON.stringify(draft));
+        } catch {}
       } catch (error) {
         console.error('Signup error:', error);
         setSubmitError("Network error. Please check your connection and try again.");
@@ -373,6 +481,7 @@ export default function SignupFlow() {
       // Regular step progression
       setStep((s) => (Math.min(s + 1, 5) as Step));
       setPersonalSubStep(1);
+      setAuthSubStep(1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -795,7 +904,7 @@ export default function SignupFlow() {
           )}
 
           {/* Step 3 - Email & Password */}
-          {step === 3 && (
+          {step === 3 && authSubStep === 1 && (
             <>
               <Input
                 label="Email"
@@ -856,6 +965,39 @@ export default function SignupFlow() {
                 <Checklist items={[{ ok: pwChecks.confirmMatch, text: "Re-typed password must match" }]} />
               </div>
             </>
+          )}
+
+          {step === 3 && authSubStep === 2 && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold" style={{ color: BLUE }}>Verify your email</h2>
+              <p className="text-gray-700">
+                We sent a verification link to <strong>{email}</strong>. Open the link from your inbox.
+                It will open a new tab and continue this signup to Step 4 automatically.
+              </p>
+              <p className="text-sm text-gray-600">
+                Didn’t receive the email? Check your spam folder or
+                <button
+                  type="button"
+                  className="ml-1 underline text-[#0A2342]"
+                  onClick={async () => {
+                    setSubmitError("");
+                    try {
+                      const res2 = await fetch("http://localhost:4000/api/auth/juror/send-email-verification", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email }),
+                      });
+                      if (!res2.ok) {
+                        const d2 = await res2.json();
+                        setSubmitError(d2.message || "Failed to resend email");
+                      }
+                    } catch {
+                      setSubmitError("Network error. Please try again.");
+                    }
+                  }}
+                >resend the link</button>.
+              </p>
+            </div>
           )}
 
           {/* Step 4 - User Agreement */}
@@ -1011,23 +1153,23 @@ export default function SignupFlow() {
             <div className="pt-6">
               <button
                 type="submit"
-                disabled={!canProceed || loading}
+                disabled={(!canProceed || loading) || (step === 3 && authSubStep === 2)}
                 className={`w-full font-medium px-8 py-3 rounded-md transition ${
                   canProceed && !loading 
                     ? "bg-[#0A2342] text-white hover:bg-[#132c54]" 
                     : "bg-gray-300 text-gray-500 cursor-not-allowed"
                 }`}
               >
-                {loading ? (
+                {loading || emailCheckLoading ? (
                   <span className="flex items-center justify-center gap-2">
                     <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Creating Account...
+                    {step === 3 ? "Validating email..." : "Creating Account..."}
                   </span>
                 ) : (
-                  step === 4 ? "Agree and Create Account" : "Next"
+                  step === 4 ? "Agree and Create Account" : (step === 3 && authSubStep === 2 ? "Check Your Email" : "Next")
                 )}
               </button>
             </div>

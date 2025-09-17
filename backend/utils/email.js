@@ -1,7 +1,8 @@
 const nodemailer = require("nodemailer");
+const { createEmailVerificationToken } = require("./tokens");
 
 // Create transporter for sending emails
-const createTransporter = () => {
+const createTransporter = async () => {
   if (process.env.NODE_ENV === "production") {
     // Production email configuration
     return nodemailer.createTransport({
@@ -14,12 +15,24 @@ const createTransporter = () => {
       },
     });
   } else {
-    // Development configuration using Gmail
+    // Development: prefer Gmail if provided, otherwise use Ethereal test account
+    if (process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD) {
+      return nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_APP_PASSWORD,
+        },
+      });
+    }
+    const testAccount = await nodemailer.createTestAccount();
     return nodemailer.createTransport({
-      service: "gmail",
+      host: "smtp.ethereal.email",
+      port: 587,
+      secure: false,
       auth: {
-        user: process.env.EMAIL_USER, // Gmail address
-        pass: process.env.EMAIL_APP_PASSWORD, // Gmail App Password
+        user: testAccount.user,
+        pass: testAccount.pass,
       },
     });
   }
@@ -30,7 +43,7 @@ const createTransporter = () => {
  */
 async function sendPasswordResetEmail(email, resetToken, userType) {
   try {
-    const transporter = createTransporter();
+    const transporter = await createTransporter();
 
     const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}&type=${userType}`;
 
@@ -56,6 +69,8 @@ async function sendPasswordResetEmail(email, resetToken, userType) {
 
     const info = await transporter.sendMail(mailOptions);
     console.log("✅ Password reset email sent:", info.messageId);
+    const preview = nodemailer.getTestMessageUrl(info);
+    if (preview) console.log("🔗 Preview reset email:", preview);
     return true;
   } catch (error) {
     console.error("❌ Error sending password reset email:", error);
@@ -68,9 +83,10 @@ async function sendPasswordResetEmail(email, resetToken, userType) {
  */
 async function sendEmailVerification(email, verificationToken, userType) {
   try {
-    const transporter = createTransporter();
+    const transporter = await createTransporter();
 
-    const verificationLink = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}&type=${userType}`;
+    // Link to juror signup page with token so the app can jump to step 4
+    const verificationLink = `${process.env.FRONTEND_URL}/signup/juror?verifyToken=${verificationToken}`;
 
     const mailOptions = {
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
@@ -93,6 +109,8 @@ async function sendEmailVerification(email, verificationToken, userType) {
 
     const info = await transporter.sendMail(mailOptions);
     console.log("✅ Verification email sent:", info.messageId);
+    const preview = nodemailer.getTestMessageUrl(info);
+    if (preview) console.log("🔗 Preview verification email:", preview);
     return true;
   } catch (error) {
     console.error("❌ Error sending verification email:", error);
@@ -101,11 +119,20 @@ async function sendEmailVerification(email, verificationToken, userType) {
 }
 
 /**
+ * High-level helper: create token and send verification email
+ */
+async function createAndSendEmailVerification(email, userType) {
+  const token = createEmailVerificationToken(email, userType);
+  const sent = await sendEmailVerification(email, token, userType);
+  return { token, sent };
+}
+
+/**
  * Test email configuration
  */
 async function testEmailConfig() {
   try {
-    const transporter = createTransporter();
+    const transporter = await createTransporter();
     await transporter.verify();
     console.log("✅ Email configuration is valid");
     return true;
@@ -118,5 +145,6 @@ async function testEmailConfig() {
 module.exports = {
   sendPasswordResetEmail,
   sendEmailVerification,
+  createAndSendEmailVerification,
   testEmailConfig,
 };

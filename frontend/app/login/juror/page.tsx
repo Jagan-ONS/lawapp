@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,6 +16,30 @@ export default function JurorLogin() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  // If a valid token cookie exists, redirect to juror home
+  useEffect(() => {
+    const token = (document.cookie || "")
+      .split(";")
+      .map(p => p.trim())
+      .find(p => p.startsWith("token="))
+      ?.split("=")[1];
+    if (!token) return;
+    // Optimistic client-side redirect; optionally verify with backend
+    fetch("http://localhost:4000/api/auth/verify-token", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => {
+        if (data?.valid && data?.user?.type === "juror") {
+          router.replace("/juror");
+        }
+      })
+      .catch(() => {
+        // Ignore invalid token; stay on login
+      });
+  }, [router]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

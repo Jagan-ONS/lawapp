@@ -9,6 +9,9 @@ const {
   verifyToken,
   requestPasswordReset,
   resetPassword,
+  sendJurorEmailVerification,
+  verifyEmailVerificationToken,
+  sendAttorneyEmailVerification,
 } = require("../controllers/authController");
 const { authMiddleware } = require("../middleware/authMiddleware");
 
@@ -59,6 +62,19 @@ router.post(
   requestPasswordReset
 );
 router.post("/reset-password", authLimiter, resetPassword);
+
+// Email verification (juror signup step 3)
+router.post(
+  "/juror/send-email-verification",
+  authLimiter,
+  sendJurorEmailVerification
+);
+router.post(
+  "/attorney/send-email-verification",
+  authLimiter,
+  sendAttorneyEmailVerification
+);
+router.get("/verify-email-token", verifyEmailVerificationToken);
 
 // Token verification - both POST and GET methods
 router.post("/verify-token", verifyToken);

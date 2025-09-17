@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,6 +16,27 @@ export default function AttorneyLogin() {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
+  // If a valid token cookie exists, redirect to attorney home
+  useEffect(() => {
+    const token = (document.cookie || "")
+      .split(";")
+      .map(p => p.trim())
+      .find(p => p.startsWith("token="))
+      ?.split("=")[1];
+    if (!token) return;
+    fetch("http://localhost:4000/api/auth/verify-token", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => {
+        if (data?.valid && data?.user?.type === "attorney") {
+          router.replace("/attorney");
+        }
+      })
+      .catch(() => {});
+  }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -30,6 +51,9 @@ export default function AttorneyLogin() {
       if (!res.ok) {
         setError(data.message || "Login failed");
         return;
+      }
+      if (data.token) {
+        document.cookie = `token=${data.token}; path=/;`;
       }
       if (data.user) {
         localStorage.setItem("attorneyUser", JSON.stringify(data.user));

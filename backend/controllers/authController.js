@@ -19,6 +19,9 @@ const {
   validatePhone,
 } = require("../utils/validator");
 const { sendPasswordResetEmail } = require("../utils/email");
+const { createAndSendEmailVerification } = require("../utils/email");
+const { verifyEmailVerificationToken } = require("../utils/tokens");
+const { checkEmailExists } = require("../utils/password");
 const {
   createPasswordResetToken,
   verifyPasswordResetToken,
@@ -750,4 +753,104 @@ module.exports = {
   requestPasswordReset,
   resetPassword,
   verifyToken,
+  // new endpoints
+  sendJurorEmailVerification: async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      // Re-check real email existence to prevent bounces and surface error to UI
+      try {
+        const exists = await checkEmailExists(email.toLowerCase().trim());
+        if (!exists) {
+          return res
+            .status(422)
+            .json({ message: "Email address does not exist" });
+        }
+      } catch (verifyErr) {
+        console.error(
+          "Email existence recheck error:",
+          verifyErr?.message || verifyErr
+        );
+      }
+      // Attempt duplicate check but do not fail hard on DB errors
+      try {
+        const existing = await findJurorByEmail(email.toLowerCase().trim());
+        if (existing)
+          return res
+            .status(409)
+            .json({ message: "An account with this email already exists" });
+      } catch (dbErr) {
+        console.error(
+          "Duplicate check (send verification) DB error:",
+          dbErr?.message || dbErr
+        );
+      }
+      const { sent } = await createAndSendEmailVerification(
+        email.toLowerCase().trim(),
+        "juror"
+      );
+      if (!sent)
+        return res
+          .status(500)
+          .json({ message: "Failed to send verification email" });
+      return res.json({ ok: true });
+    } catch (e) {
+      console.error("sendJurorEmailVerification error:", e);
+      return res.status(500).json({ message: "Internal server error" });
+    }
+  },
+
+  verifyEmailVerificationToken: async (req, res) => {
+    try {
+      const { token } = req.query;
+      if (!token) return res.status(400).json({ message: "Token is required" });
+      const decoded = verifyEmailVerificationToken(token);
+      return res.json({
+        ok: true,
+        email: decoded.email,
+        userType: decoded.userType,
+      });
+    } catch (e) {
+      if (e.name === "TokenExpiredError")
+        return res.status(410).json({ message: "Verification link expired" });
+      if (e.name === "JsonWebTokenError")
+        return res.status(400).json({ message: "Invalid verification link" });
+      console.error("verifyEmailVerificationToken error:", e);
+      return res.status(500).json({ message: "Internal server error" });
+    }
+  },
+
+  sendAttorneyEmailVerification: async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      // Optional duplicate check; ignore DB connectivity errors
+      try {
+        const existing = await findAttorneyByEmail(email.toLowerCase().trim());
+        if (existing) {
+          return res
+            .status(409)
+            .json({ message: "An account with this email already exists" });
+        }
+      } catch (dbErr) {
+        console.error(
+          "Duplicate check (attorney verification) DB error (ignored):",
+          dbErr?.message || dbErr
+        );
+      }
+
+      const { sent } = await createAndSendEmailVerification(
+        email.toLowerCase().trim(),
+        "attorney"
+      );
+      if (!sent)
+        return res
+          .status(500)
+          .json({ message: "Failed to send verification email" });
+      return res.json({ ok: true });
+    } catch (e) {
+      console.error("sendAttorneyEmailVerification error:", e);
+      return res.status(500).json({ message: "Internal server error" });
+    }
+  },
 };

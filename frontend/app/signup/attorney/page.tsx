@@ -247,6 +247,28 @@ export default function AttorneySignup() {
         setError("Network error");
         setLoading(false);
       }
+    } else if (step === 3) {
+      // For step 3, send verification email and move to step 4 (like juror flow)
+      try {
+        setLoading(true);
+        const res = await fetch("http://localhost:4000/api/auth/attorney/send-email-verification", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email }),
+        });
+        // Advance regardless of preview/delivery; duplicate email will be handled by server if 409
+        if (res.status === 409) {
+          const data = await res.json();
+          setValidationErrors(prev => ({ ...prev, email: data.message || "Email already in use" }));
+          setLoading(false);
+          return;
+        }
+        setStep(step + 1);
+      } catch (err) {
+        setError("Failed to send verification email. Try again.");
+      } finally {
+        setLoading(false);
+      }
     } else {
       setStep(step + 1);
     }
