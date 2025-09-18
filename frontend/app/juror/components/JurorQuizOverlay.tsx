@@ -79,7 +79,7 @@ const quizQuestions = [
   }
 ];
 
-export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: boolean; onClose: () => void; onFinish: () => void; }) {
+export default function JurorQuizOverlay({ open, onClose, onFinish, sidebarCollapsed = false }: { open: boolean; onClose: () => void; onFinish: () => void; sidebarCollapsed?: boolean; }) {
   const [step, setStep] = useState<'quiz'|'correct'|'incorrect'|'finished'>("quiz");
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -92,7 +92,10 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
 
   // Sidebar width: 280px (default), overlay left margin for main section only
   return (
-    <div className="fixed inset-y-0 right-0 left-[280px] z-50 bg-black/40 flex items-stretch justify-stretch">
+    <div
+      className="fixed inset-y-0 z-50 bg-black/40 flex items-stretch justify-stretch"
+      style={{ left: sidebarCollapsed ? 80 : 256, width: `calc(100vw - ${sidebarCollapsed ? 80 : 256}px)` }}
+    >
       <div className="relative bg-white w-full h-full flex flex-col overflow-hidden rounded-none shadow-none">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
@@ -103,13 +106,13 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
         <div className="flex-1 flex flex-col px-12 pt-12 pb-8">
           {step === "quiz" && (
             <>
-              <div className="w-full max-w-2xl">
+              <div className="w-full">
                 <div className="text-[18px] font-bold text-[#222] mb-8">{q.question}</div>
                 <div className="flex flex-col gap-4 mb-8">
                   {q.options.map(opt => (
                     <button
                       key={opt}
-                      className={`flex items-center gap-2 px-5 py-2 border rounded-md text-[16px] font-medium transition-colors text-left ${selected === opt ? 'border-[#0C2D57] bg-[#F3F6FA]' : 'border-gray-300 bg-white hover:border-[#0C2D57]'}`}
+                      className={`flex items-center gap-2 px-5 py-2 border rounded-md text-[16px] font-medium transition-colors text-left cursor-pointer ${selected === opt ? 'border-[#0C2D57] bg-[#F3F6FA]' : 'border-gray-300 bg-white hover:border-[#0C2D57]'}`}
                       onClick={() => !submitted && setSelected(opt)}
                       disabled={submitted}
                       style={{ minWidth: 260 }}
@@ -123,7 +126,7 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
               <div className="flex-1" />
               <div className="flex justify-end w-full">
                 <button
-                  className={`px-6 py-2 rounded font-semibold text-white text-lg transition-colors ${selected ? 'bg-[#0C2D57] hover:bg-[#0a2342]' : 'bg-gray-300 cursor-not-allowed'}`}
+                  className={`px-6 py-2 rounded font-semibold text-white text-lg transition-colors cursor-pointer ${selected ? 'bg-[#0C2D57] hover:bg-[#0a2342]' : 'bg-gray-300 cursor-not-allowed'}`}
                   disabled={!selected || submitted}
                   onClick={() => {
                     setSubmitted(true);
@@ -145,7 +148,7 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
               <div className="text-2xl font-semibold text-[#222] mb-2">Correct</div>
               <div className="text-center text-gray-600 mb-8 max-w-md">{q.explanation}</div>
               <button
-                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342]"
+                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342] cursor-pointer"
                 onClick={() => {
                   if (isLast) setStep('finished');
                   else {
@@ -165,7 +168,7 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
               <div className="text-2xl font-semibold text-[#222] mb-2">Incorrect</div>
               <div className="text-center text-gray-600 mb-8 max-w-md">{q.explanation}</div>
               <button
-                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342]"
+                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342] cursor-pointer"
                 onClick={() => {
                   setSelected(null);
                   setStep('quiz');
@@ -196,7 +199,7 @@ export default function JurorQuizOverlay({ open, onClose, onFinish }: { open: bo
               <div className="text-2xl font-semibold text-[#222] mb-2">Finished</div>
               <div className="text-center text-gray-600 mb-8 max-w-md">Congrats!<br/>You are now able to apply for cases in your county.</div>
               <button
-                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342]"
+                className="px-6 py-2 rounded font-semibold text-white text-lg bg-[#0C2D57] hover:bg-[#0a2342] cursor-pointer"
                 onClick={onFinish}
               >
                 Juror Job Board

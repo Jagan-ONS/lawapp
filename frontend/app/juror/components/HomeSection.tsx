@@ -22,7 +22,7 @@ type Juror = {
 };
 
 
-export default function HomeSection() {
+export default function HomeSection({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
   const [juror, setJuror] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +110,7 @@ export default function HomeSection() {
           setShowIntroVideo(false);
           setIntroVideoCompleted(true);
         }}
+        sidebarCollapsed={sidebarCollapsed}
       />
       <JurorQuizOverlay
         open={showQuiz}
@@ -131,6 +132,7 @@ export default function HomeSection() {
           });
           setQualified(true);
         }}
+        sidebarCollapsed={sidebarCollapsed}
       />
       <div className="p-8 md:p-10 bg-[#FAF9F6] min-h-screen w-full">
         {/* Header */}

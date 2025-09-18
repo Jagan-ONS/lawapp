@@ -44,6 +44,7 @@ async function authMiddleware(req, res, next) {
           firstName: attorney.FirstName,
           lastName: attorney.LastName,
           lawFirmName: attorney.LawFirmName,
+          phoneNumber: attorney.PhoneNumber,
           verified: attorney.IsVerified,
           verificationStatus: attorney.VerificationStatus,
         };

@@ -8,38 +8,22 @@ interface VideoIntroOverlayProps {
   open: boolean;
   onClose: () => void;
   onNext: () => void;
+  sidebarCollapsed?: boolean;
 }
 
-export default function VideoIntroOverlay({ open, onClose, onNext }: VideoIntroOverlayProps) {
+export default function VideoIntroOverlay({ open, onClose, onNext, sidebarCollapsed = false }: VideoIntroOverlayProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(280); // default expanded
-
-  // Responsive sidebar width detection
-  useEffect(() => {
-    function updateSidebarWidth() {
-      // Try to detect sidebar width by DOM or fallback to 72px (collapsed) or 280px (expanded)
-      const sidebar = document.querySelector('[data-sidebar]');
-      if (sidebar) {
-        setSidebarWidth((sidebar as HTMLElement).offsetWidth || 72);
-      } else {
-        // fallback: check body class or window width
-        setSidebarWidth(window.innerWidth > 600 ? 280 : 72);
-      }
-    }
-    updateSidebarWidth();
-    window.addEventListener('resize', updateSidebarWidth);
-    return () => window.removeEventListener('resize', updateSidebarWidth);
-  }, []);
+  const sidebarWidth = sidebarCollapsed ? 80 : 256; // collapsed: 80px (w-20), expanded: 256px (w-64)
 
   if (!open) return null;
 
   // Overlay left margin matches sidebar width
   return (
     <div
-      className="fixed inset-y-0 right-0 z-50 bg-black/40 flex items-stretch justify-stretch"
-      style={{ left: sidebarWidth }}
+      className="fixed inset-y-0 z-50 bg-black/40 flex items-stretch justify-stretch"
+      style={{ left: sidebarWidth, width: `calc(100vw - ${sidebarWidth}px)` }}
     >
       <div className="relative bg-white w-full h-full flex flex-col overflow-hidden rounded-none shadow-none">
         {/* Header */}

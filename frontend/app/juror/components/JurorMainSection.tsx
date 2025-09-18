@@ -8,7 +8,7 @@ import JobBoardSection from "./JobBoardSection";
 
 type Section = "home" | "profile" | "notifications" | "assigned" | "jobs";
 
-export default function JurorMainSection({ selectedSection }: { selectedSection: Section }) {
+export default function JurorMainSection({ selectedSection, sidebarCollapsed }: { selectedSection: Section; sidebarCollapsed: boolean }) {
   switch (selectedSection) {
     case "profile":
       return <ProfileSection />;
@@ -20,6 +20,6 @@ export default function JurorMainSection({ selectedSection }: { selectedSection:
       return <JobBoardSection />;
     case "home":
     default:
-      return <HomeSection />;
+      return <HomeSection sidebarCollapsed={sidebarCollapsed} />;
   }
 }

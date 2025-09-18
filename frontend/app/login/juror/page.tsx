@@ -100,7 +100,7 @@ export default function JurorLogin() {
       <section className="flex-1 flex flex-col relative px-12 py-10">
         {/* Top-left back link */}
         <div className="absolute top-6 left-10">
-          <Link href="/" className="text-sm text-gray-600 hover:underline flex items-center gap-1" aria-label="Go back">
+          <Link href="/login" className="text-sm text-gray-600 hover:underline flex items-center gap-1" aria-label="Go back">
             ← Back
           </Link>
         </div>

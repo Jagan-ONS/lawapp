@@ -25,9 +25,10 @@ type Section = "home" | "profile" | "notifications" | "assigned" | "jobs";
 interface JurorSidebarProps {
   selectedSection: Section;
   onSectionChange: (section: Section) => void;
+  onCollapsedChange?: (collapsed: boolean) => void;
 }
 
-export default function JurorSidebar({ selectedSection, onSectionChange }: JurorSidebarProps) {
+export default function JurorSidebar({ selectedSection, onSectionChange, onCollapsedChange }: JurorSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const router = useRouter();
@@ -57,10 +58,14 @@ export default function JurorSidebar({ selectedSection, onSectionChange }: Juror
         } top-4 z-30 transition-all duration-500 ease-in-out`}
       >
         <button
-          onClick={() => setCollapsed((s) => !s)}
+          onClick={() => {
+            const newCollapsed = !collapsed;
+            setCollapsed(newCollapsed);
+            onCollapsedChange?.(newCollapsed);
+          }}
           title={collapsed ? "Expand" : "Collapse"}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex items-center justify-center w-9 h-9 bg-transparent rounded hover:bg-white/10 transition-colors duration-300"
+          className="flex items-center justify-center w-9 h-9 bg-transparent rounded hover:bg-white/10 transition-colors duration-300 cursor-pointer"
         >
           {collapsed ? (
             <div className="flex items-center text-[20px]" style={{ color: TEXT_COLOR }}>
@@ -109,7 +114,7 @@ export default function JurorSidebar({ selectedSection, onSectionChange }: Juror
                 key={n.id}
                 type="button"
                 onClick={() => onSectionChange(n.id as Section)}
-                className={`flex items-center w-full ${
+                className={`flex items-center w-full cursor-pointer ${
                   collapsed ? "justify-center py-3" : "px-6 py-3"
                 } hover:bg-white/10 rounded transition-all duration-300 ${active ? "bg-[#D4C397]" : ""}`}
                 style={{ backgroundColor: active ? ACTIVE_BG : undefined }}

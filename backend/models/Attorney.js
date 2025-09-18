@@ -292,13 +292,74 @@ async function updatePassword(attorneyId, passwordHash) {
       .request()
       .input("attorneyId", attorneyId)
       .input("passwordHash", passwordHash).query(`
-        UPDATE dbo.Attorneys 
+        UPDATE dbo.Attorneys
         SET PasswordHash = @passwordHash,
             UpdatedAt = GETUTCDATE()
         WHERE AttorneyId = @attorneyId
       `);
   } catch (error) {
     console.error("Error updating attorney password:", error);
+    throw error;
+  }
+}
+
+/**
+ * Update attorney profile
+ * @param {number} attorneyId - Attorney ID
+ * @param {Object} data - Profile data to update
+ */
+async function updateProfile(attorneyId, data) {
+  try {
+    const pool = await poolPromise;
+    const updates = [];
+    const inputs = [];
+
+    if (data.firstName !== undefined) {
+      updates.push("FirstName = @firstName");
+      inputs.push({ name: "firstName", value: data.firstName });
+    }
+    if (data.lastName !== undefined) {
+      updates.push("LastName = @lastName");
+      inputs.push({ name: "lastName", value: data.lastName });
+    }
+    if (data.phoneNumber !== undefined) {
+      updates.push("PhoneNumber = @phoneNumber");
+      inputs.push({ name: "phoneNumber", value: data.phoneNumber });
+    }
+
+    if (updates.length === 0) {
+      throw new Error("No fields to update");
+    }
+
+    updates.push("UpdatedAt = GETUTCDATE()");
+
+    const request = pool.request().input("attorneyId", attorneyId);
+    inputs.forEach((input) => request.input(input.name, input.value));
+
+    await request.query(`
+      UPDATE dbo.Attorneys
+      SET ${updates.join(", ")}
+      WHERE AttorneyId = @attorneyId
+    `);
+  } catch (error) {
+    console.error("Error updating attorney profile:", error);
+    throw error;
+  }
+}
+
+/**
+ * Delete attorney account
+ * @param {number} attorneyId - Attorney ID
+ */
+async function deleteAttorney(attorneyId) {
+  try {
+    const pool = await poolPromise;
+    await pool.request().input("attorneyId", attorneyId).query(`
+      DELETE FROM dbo.Attorneys
+      WHERE AttorneyId = @attorneyId
+    `);
+  } catch (error) {
+    console.error("Error deleting attorney:", error);
     throw error;
   }
 }
@@ -312,4 +373,6 @@ module.exports = {
   checkStateBarNumberExists,
   getAllAttorneys,
   updatePassword,
+  updateProfile,
+  deleteAttorney,
 };
