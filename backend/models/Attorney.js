@@ -21,8 +21,8 @@ async function findByEmail(email) {
           StateBarNumber,
           OfficeAddress1,
           OfficeAddress2,
+          County,
           City,
-          AddressState,
           ZipCode,
           Email,
           PasswordHash,
@@ -65,8 +65,8 @@ async function findById(attorneyId) {
           StateBarNumber,
           OfficeAddress1,
           OfficeAddress2,
+          County,
           City,
-          AddressState,
           ZipCode,
           Email,
           UserAgreementAccepted,
@@ -107,8 +107,8 @@ async function createAttorney(data) {
       .input("stateBarNumber", data.stateBarNumber)
       .input("officeAddress1", data.officeAddress1)
       .input("officeAddress2", data.officeAddress2 || null)
+      .input("county", data.county)
       .input("city", data.city)
-      .input("addressState", data.addressState)
       .input("zipCode", data.zipCode)
       .input("email", data.email)
       .input("passwordHash", data.passwordHash)
@@ -124,8 +124,8 @@ async function createAttorney(data) {
           StateBarNumber,
           OfficeAddress1,
           OfficeAddress2,
+          County,
           City,
-          AddressState,
           ZipCode,
           Email,
           PasswordHash,
@@ -146,8 +146,8 @@ async function createAttorney(data) {
           @stateBarNumber,
           @officeAddress1,
           @officeAddress2,
+          @county,
           @city,
-          @addressState,
           @zipCode,
           @email,
           @passwordHash,

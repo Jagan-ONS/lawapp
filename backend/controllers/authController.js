@@ -51,7 +51,46 @@ async function attorneySignup(req, res) {
       email,
       password,
       userAgreementAccepted,
+      verificationToken,
     } = req.body;
+    // Require verification token
+    if (!verificationToken) {
+      return res
+        .status(400)
+        .json({
+          message:
+            "Email verification is required. Please verify your email before continuing.",
+        });
+    }
+    // Validate verification token
+    let decoded;
+    try {
+      decoded = verifyEmailVerificationToken(verificationToken);
+    } catch (e) {
+      if (e.name === "TokenExpiredError")
+        return res
+          .status(410)
+          .json({
+            message:
+              "Verification link expired. Please request a new verification email.",
+          });
+      if (e.name === "JsonWebTokenError")
+        return res.status(400).json({ message: "Invalid verification token." });
+      return res
+        .status(500)
+        .json({ message: "Internal server error during verification." });
+    }
+    if (
+      !decoded ||
+      decoded.email !== email.toLowerCase().trim() ||
+      decoded.userType !== "attorney"
+    ) {
+      return res
+        .status(400)
+        .json({
+          message: "Verification token does not match the provided email.",
+        });
+    }
 
     // Basic validation
     const requiredFields = {

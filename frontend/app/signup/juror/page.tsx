@@ -516,14 +516,16 @@ export default function SignupFlow() {
         <div className="flex-1 text-white bg-[#0A2342] relative">
           {/* Logo */}
           <div className="absolute top-15 left-0 w-full">
-            <Image
-              src="/logo_sidebar_signup.png"
-              alt="Quick Verdicts Logo"
-              width={300}
-              height={120}
-              className="w-full object-cover"
-              priority
-            />
+            <Link href={"/"}>
+              <Image
+                src="/logo_sidebar_signup.png"
+                alt="Quick Verdicts Logo"
+                width={300}
+                height={120}
+                className="w-full object-cover"
+                priority
+              />
+            </Link>
           </div>
 
           {/* Content */}

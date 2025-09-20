@@ -25,14 +25,14 @@ export default function LandingPage() {
         </p>
         <div className="mt-6 flex justify-center gap-4">
           <Link
-            href="#"
+            href="/signup/attorney"
             className="px-5 py-2.5 bg-[#0A2342] text-white font-semibold rounded-md hover:bg-[#1a3666] transition flex items-center gap-2"
           >
             <FaGavel />
             <span>Start a Trial Now</span>
           </Link>
           <Link
-            href="#"
+            href="/signup/juror"
             className="px-5 py-2.5 bg-[#e6f4ea] text-[#1a7f37] border border-[#b7e0c3] rounded-md font-semibold hover:bg-[#d2ecd8] transition flex items-center gap-2"
           >
             <FaMoneyBillWave />
@@ -107,7 +107,7 @@ export default function LandingPage() {
             </div>
             <div className="mt-auto">
               <Link
-                href="#"
+                href="/signup/attorney"
                 className="inline-block mt-6 px-4 py-2 bg-[#0A2342] text-white rounded-md font-medium hover:bg-[#1a3666] transition"
               >
                 Start a Trial Now
@@ -155,7 +155,7 @@ export default function LandingPage() {
             </div>
             <div className="mt-auto">
               <Link
-                href="#"
+                href="/signup/juror"
                 className="inline-block mt-6 px-4 py-2 bg-[#e6f4ea] text-[#1a7f37] border border-[#b7e0c3] rounded-md font-medium hover:bg-[#d2ecd8] transition"
               >
                 Get Paid to be a Juror
@@ -292,14 +292,14 @@ export default function LandingPage() {
         </p>
         <div className="mt-6 flex justify-center gap-4">
           <Link
-            href="#"
+            href="/signup/attorney"
             className="px-5 py-2.5 bg-[#0A2342] text-white font-semibold rounded-md hover:bg-[#1a3666] transition flex items-center gap-2"
           >
             <FaGavel />
             <span>Start a Trial Now</span>
           </Link>
           <Link
-            href="#"
+            href="/signup/juror"
             className="px-5 py-2.5 bg-[#e6f4ea] text-[#1a7f37] border border-[#b7e0c3] rounded-md font-semibold hover:bg-[#d2ecd8] transition flex items-center gap-2"
           >
             <FaMoneyBillWave />

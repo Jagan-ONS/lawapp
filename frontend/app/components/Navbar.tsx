@@ -24,10 +24,10 @@ const Navbar: FC = () => {
 
         {/* Nav Links */}
         <div className="flex items-center gap-8 text-[#0A2342] text-base font-medium">
-          <Link href="#" className="hover:underline">
+          <Link href="#">
             How it Works
           </Link>
-          <Link href="#" className="hover:underline">
+          <Link href="#">
             About QV
           </Link>
           <Link href="/contact" className="text-[#0A2342] hover:text-[#1a3666]">
