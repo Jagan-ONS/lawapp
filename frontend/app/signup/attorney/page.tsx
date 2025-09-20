@@ -1,8 +1,6 @@
-  // Verification token state
-  const [verificationToken, setVerificationToken] = useState<string | null>(null);
 "use client";
-import React, { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import React from 'react';
+import { useState, useEffect, useRef } from "react";
 // import { states, countiesByState, citiesByCounty } from "./data/usLocations";
 import Link from "next/link";
 import Image from "next/image";
@@ -31,7 +29,6 @@ export default function AttorneySignup() {
 
   // Stepper state
   const [step, setStep] = useState(1);
-  const [authSubStep, setAuthSubStep] = useState(1); // 1: form, 2: verify
   const totalSteps = 6;
   const steps = [
     "Personal Details",
@@ -40,7 +37,6 @@ export default function AttorneySignup() {
     "User Agreement",
     "Success!",
   ];
-  const searchParams = useSearchParams();
 
   // UI/validation state
   const [loading, setLoading] = useState(false);
@@ -255,54 +251,6 @@ export default function AttorneySignup() {
     }
   };
 
-
-  // Persist draft to localStorage
-  useEffect(() => {
-    const draft = { step, authSubStep, form, verificationToken };
-    try { localStorage.setItem("attorneySignupDraft", JSON.stringify(draft)); } catch {}
-  }, [step, authSubStep, form, verificationToken]);
-
-  // Load draft from localStorage
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("attorneySignupDraft");
-      if (raw) {
-        const draft = JSON.parse(raw);
-        if (draft.step) setStep(draft.step);
-        if (draft.authSubStep) setAuthSubStep(draft.authSubStep);
-        if (draft.form) setForm(draft.form);
-        if (draft.verificationToken) setVerificationToken(draft.verificationToken);
-      }
-    } catch {}
-  }, []);
-
-  // Handle email verification redirect via token
-  useEffect(() => {
-    const verifyToken = searchParams.get("verifyToken");
-    if (!verifyToken) return;
-    (async () => {
-      try {
-        const res = await fetch(`http://localhost:4000/api/auth/verify-email-token?token=${encodeURIComponent(verifyToken)}`);
-        const data = await res.json();
-        if (res.ok && data?.ok && data.userType === "attorney") {
-          setStep(4);
-          setAuthSubStep(1);
-          setVerificationToken(verifyToken);
-          // persist immediately
-          try {
-            const draft = JSON.parse(localStorage.getItem("attorneySignupDraft") || "{}");
-            draft.step = 4;
-            draft.authSubStep = 1;
-            draft.verificationToken = verifyToken;
-            localStorage.setItem("attorneySignupDraft", JSON.stringify(draft));
-          } catch {}
-        }
-      } catch (e) {
-        // ignore
-      }
-    })();
-  }, [searchParams]);
-
   // Next step with validation
   const nextStep = async () => {
     setError(null);
@@ -317,36 +265,7 @@ export default function AttorneySignup() {
         isValid = validateStep2();
         break;
       case 3:
-        if (authSubStep === 1) {
-          isValid = validateStep3();
-          if (!isValid) return;
-          // Send verification email
-          try {
-            setLoading(true);
-            const res = await fetch("http://localhost:4000/api/auth/attorney/send-email-verification", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: form.email }),
-            });
-            if (res.status === 409) {
-              const data = await res.json();
-              setValidationErrors(prev => ({ ...prev, email: data.message || "Email already in use" }));
-              setLoading(false);
-              return;
-            }
-            setAuthSubStep(2);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            setLoading(false);
-            return;
-          } catch (err) {
-            setError("Failed to send verification email. Try again.");
-            setLoading(false);
-            return;
-          }
-        } else {
-          // In 3 (2/2), the user must click verification link in email which opens step 4 in a new tab.
-          isValid = false;
-        }
+        isValid = validateStep3();
         break;
       case 4:
         isValid = validateStep4();
@@ -355,22 +274,20 @@ export default function AttorneySignup() {
         isValid = true;
     }
 
-    if (!isValid) return;
+    if (!isValid) {
+      return;
+    }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     // On last step, submit
     if (step === totalSteps - 1) {
-      if (!verificationToken) {
-        setError("Email verification is required. Please verify your email before continuing.");
-        return;
-      }
       setLoading(true);
       try {
         const res = await fetch("http://localhost:4000/api/auth/attorney/signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...form, verificationToken }),
+          body: JSON.stringify(form),
         });
         if (!res.ok) {
           const data = await res.json();
@@ -378,20 +295,35 @@ export default function AttorneySignup() {
           setLoading(false);
           return;
         }
-        setStep(step + 1);
-        setVerificationToken(null);
-        try {
-          const draft = JSON.parse(localStorage.getItem("attorneySignupDraft") || "{}");
-          delete draft.verificationToken;
-          localStorage.setItem("attorneySignupDraft", JSON.stringify(draft));
-        } catch {}
+        setStep(step + 1); 
       } catch (err) {
         setError("Network error");
         setLoading(false);
       }
+    } else if (step === 3) {
+      // For step 3, send verification email and move to step 4 (like juror flow)
+      try {
+        setLoading(true);
+        const res = await fetch("http://localhost:4000/api/auth/attorney/send-email-verification", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email }),
+        });
+        // Advance regardless of preview/delivery; duplicate email will be handled by server if 409
+        if (res.status === 409) {
+          const data = await res.json();
+          setValidationErrors(prev => ({ ...prev, email: data.message || "Email already in use" }));
+          setLoading(false);
+          return;
+        }
+        setStep(step + 1);
+      } catch (err) {
+        setError("Failed to send verification email. Try again.");
+      } finally {
+        setLoading(false);
+      }
     } else {
       setStep(step + 1);
-      setAuthSubStep(1);
     }
   };
 
@@ -445,44 +377,13 @@ export default function AttorneySignup() {
                 </>
               )}
 
-
-              {/* Step 3 (1/2) */}
-              {step === 3 && authSubStep === 1 && (
+              {/* Step 3 */}
+              {step === 3 && (
                 <>
                   <p>Please fill out the following fields with the necessary information.</p>
                   <p>Any field with a star is required, and the same goes for the registered address.</p>
                   <p>Your password must meet the listed minimum requirements.</p>
                   <p>Retyped password must match with the first password you have chosen.</p>
-                </>
-              )}
-              {/* Step 3 (2/2) - Email Verification */}
-              {step === 3 && authSubStep === 2 && (
-                <>
-                  <p>Verify your email address to continue.</p>
-                  <p>We sent a verification link to <strong>{form.email}</strong>. Open the link from your inbox. It will open a new tab and continue this signup to Step 4 automatically.</p>
-                  <p className="text-sm text-gray-600">
-                    Didn’t receive the email? Check your spam folder or
-                    <button
-                      type="button"
-                      className="ml-1 underline text-[#16305B]"
-                      onClick={async () => {
-                        setError("");
-                        try {
-                          const res2 = await fetch("http://localhost:4000/api/auth/attorney/send-email-verification", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ email: form.email }),
-                          });
-                          if (!res2.ok) {
-                            const d2 = await res2.json();
-                            setError(d2.message || "Failed to resend email");
-                          }
-                        } catch {
-                          setError("Network error. Please try again.");
-                        }
-                      }}
-                    >resend the link</button>.
-                  </p>
                 </>
               )}
 
@@ -1043,7 +944,7 @@ export default function AttorneySignup() {
                     <p className="text-red-500 text-sm mt-1">{validationErrors.password}</p>
                   )}
 
-                  {/* Password Rules (except match) */}
+                  {/* Password Rules */}
                   <div className="mt-2 space-y-1 text-[14px] text-[#16305B]">
                     {[
                       { key: "minLength", text: "Be at least 8 characters", valid: passwordValidation.minLength },
@@ -1052,6 +953,7 @@ export default function AttorneySignup() {
                       { key: "noConsecutive", text: "Your password must not contain more than 2 consecutive identical characters", valid: passwordValidation.noConsecutive },
                       { key: "hasCapital", text: "Have at least one capital letter", valid: passwordValidation.hasCapital },
                       { key: "hasSpecial", text: "Have at least one special character (! @ # $ . – + , ;)", valid: passwordValidation.hasSpecial },
+                      { key: "passwordsMatch", text: "Re-typed password matches", valid: form.password && form.confirmPassword && form.password === form.confirmPassword },
                     ].map((rule) => (
                       <div key={rule.key} className="flex items-center gap-2">
                         <input 
@@ -1065,7 +967,6 @@ export default function AttorneySignup() {
                     ))}
                   </div>
                 </div>
-
 
                 {/* Confirm Password */}
                 <div>
@@ -1083,35 +984,13 @@ export default function AttorneySignup() {
                   {validationErrors.confirmPassword && (
                     <p className="text-red-500 text-sm mt-1">{validationErrors.confirmPassword}</p>
                   )}
-                  {/* Passwords match checkbox below confirm field */}
-                  <div className="flex items-center gap-2 mt-2">
-                    <input
-                      type="checkbox"
-                      checked={!!(form.password && form.confirmPassword && form.password === form.confirmPassword)}
-                      readOnly
-                      className="w-4 h-4 accent-[#16305B]"
-                    />
-                    <span className={(form.password && form.confirmPassword && form.password === form.confirmPassword) ? "text-green-600" : "text-[#16305B]"}>
-                      Re-typed password matches
-                    </span>
-                  </div>
                 </div>
 
                 <div className="pt-2">
                   <button
                     type="button"
                     onClick={nextStep}
-                    className={`w-full font-semibold px-8 py-2 rounded-md transition ${
-                      Object.values(passwordValidation).every(Boolean) && form.password && form.confirmPassword && form.password === form.confirmPassword
-                        ? "bg-[#16305B] text-white hover:bg-[#0A2342] cursor-pointer"
-                        : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    }`}
-                    disabled={
-                      !Object.values(passwordValidation).every(Boolean) ||
-                      !form.password ||
-                      !form.confirmPassword ||
-                      form.password !== form.confirmPassword
-                    }
+                    className="w-full bg-[#16305B] text-white font-semibold px-8 py-2 rounded-md hover:bg-[#0A2342] transition"
                   >
                     Next
                   </button>
